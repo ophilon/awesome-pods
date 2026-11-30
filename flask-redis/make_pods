@@ -21,7 +21,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back:
-	${vshell} 'cd ${workdir} ; podman build -t localhost/flask-redis-web:latest .'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/flask-redis-web:latest .'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

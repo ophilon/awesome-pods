@@ -19,7 +19,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back: app
-	${vshell} 'cd ${workdir} ; podman build -t localhost/django-web:latest --target builder app'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/django-web:latest --target builder app'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

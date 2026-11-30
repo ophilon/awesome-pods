@@ -21,8 +21,8 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back:
-	${vshell} 'cd ${workdir} ; podman build -t localhost/react-express-mongodb-backend:latest --target development backend'
-	${vshell} 'cd ${workdir} ; podman build -t localhost/react-express-mongodb-frontend:latest --target development frontend'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/react-express-mongodb-backend:latest --target development backend'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/react-express-mongodb-frontend:latest --target development frontend'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

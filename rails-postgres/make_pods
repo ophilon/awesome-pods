@@ -21,7 +21,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back:
-	${vshell} 'cd ${workdir} ; podman build -t localhost/rails-postgres-web:latest .'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/rails-postgres-web:latest .'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

@@ -19,7 +19,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back: sparkjava
-	${vshell} 'cd ${workdir} ; podman build -t localhost/sparkjava:latest sparkjava'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/sparkjava:latest sparkjava'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

@@ -19,7 +19,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back: vuejs
-	${vshell} 'cd ${workdir} ; podman build -t localhost/vuejs-web:latest --target development vuejs'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/vuejs-web:latest --target development vuejs'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

@@ -21,8 +21,8 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back:
-	${vshell} 'cd ${workdir} ; podman build -t localhost/nginx-aspnet-mysql-backend:latest backend'
-	${vshell} 'cd ${workdir} ; podman build -t localhost/nginx-aspnet-mysql-proxy:latest proxy'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/nginx-aspnet-mysql-backend:latest backend'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/nginx-aspnet-mysql-proxy:latest proxy'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down

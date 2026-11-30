@@ -107,7 +107,7 @@ Samples with locally built images, secrets (`db/password.txt`) or `.env` variabl
 the same pipeline as in [traefik-golang](traefik-golang) ([blog](https://ophil.ru/blog/03.pipeline.html)):
 
 ```console
-make -f make_pods back   # podman build -t localhost/<sample>-<service>:latest ...
+make -f make_pods back   # buildah build -t localhost/<sample>-<service>:latest ...
 make -f make_pods up     # envsubst < kube.yaml | podman kube play -  (.env and db/password.txt are substituted)
 make -f make_pods test   # curl the published port
 make -f make_pods down

@@ -19,7 +19,7 @@ help:
 	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
 	@echo "make vars: ${vshell} ${vhost} ${workdir}"
 back: angular
-	${vshell} 'cd ${workdir} ; podman build -t localhost/angular-web:latest --target builder angular'
+	${vshell} 'cd ${workdir} ; buildah build -t localhost/angular-web:latest --target builder angular'
 down:
 	${vshell} 'cd ${workdir} ; ${kube} down -'
 up: down
