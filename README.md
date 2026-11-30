@@ -103,6 +103,25 @@ podman kube play kube.yaml
 podman ps -ap
 ```
 
+Samples with locally built images, secrets (`db/password.txt`) or `.env` variables are driven by `make_pods`,
+the same pipeline as in [traefik-golang](traefik-golang) ([blog](https://ophil.ru/blog/03.pipeline.html)):
+
+```console
+make -f make_pods back   # podman build -t localhost/<sample>-<service>:latest ...
+make -f make_pods up     # envsubst < kube.yaml | podman kube play -  (.env and db/password.txt are substituted)
+make -f make_pods test   # curl the published port
+make -f make_pods down
+```
+
+Set `CONTAINER_HOST` (podman system connection) to run the same targets on a remote podman host.
+
+Manifest conventions, so the same `kube.yaml` works with `podman kube play` and in kubernetes:
+
+- one pod shares one network namespace: compose service names are mapped to `127.0.0.1` with `hostAliases`, and containers in a pod must not listen on the same port;
+- images are fully qualified (`docker.io/library/...`) or local builds (`localhost/...:latest`);
+- compose `secrets:` become a `Secret` mounted at `/run/secrets`, config files become `ConfigMap`s, named volumes become `PersistentVolumeClaim`s (podman creates a named volume that survives `kube down`);
+- rootless podman cannot publish ports below 1024, so port 80 is published as 8080.
+
 Check the `README.md` of each sample to get more details on the structure and
 what is the expected output.
 To stop and remove all containers of the sample application run:

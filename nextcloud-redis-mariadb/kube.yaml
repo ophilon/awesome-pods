@@ -1,56 +1,59 @@
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-mariadb-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nextcloud-mariadb-nc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
 kind: Pod
 metadata:
   name: nextcloud-redis-mariadb
-  labels:
-    app: nextcloud-redis-mariadb
 spec:
   restartPolicy: Always
   containers:
-    - name: db
-      image: mariadb:10.5
-      args:
-        - "--transaction-isolation=READ-COMMITTED"
-        - "--binlog-format=ROW"
-      env:
-        - name: MYSQL_DATABASE
-          value: "nextcloud"
-        - name: MYSQL_USER
-          value: "nextcloud"
-        - name: MYSQL_PASSWORD
-          value: "nextcloud"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "nextcloud"
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: redis
-      image: redis:alpine
-      ports:
-        - containerPort: 6379
-    - name: nc
-      image: nextcloud:apache
-      env:
-        - name: REDIS_HOST
-          value: "redis"
-        - name: MYSQL_HOST
-          value: "db"
-        - name: MYSQL_DATABASE
-          value: "nextcloud"
-        - name: MYSQL_USER
-          value: "nextcloud"
-        - name: MYSQL_PASSWORD
-          value: "nextcloud"
-      ports:
-        - containerPort: 80
-          hostPort: 80
-      volumeMounts:
-        - name: nc-data
-          mountPath: /var/www/html
+  - name: nc
+    image: docker.io/library/nextcloud:apache
+    env:
+    - {name: REDIS_HOST, value: 127.0.0.1}
+    - {name: MYSQL_HOST, value: 127.0.0.1}
+    - {name: MYSQL_DATABASE, value: nextcloud}
+    - {name: MYSQL_USER, value: nextcloud}
+    - {name: MYSQL_PASSWORD, value: nextcloud}
+    ports:
+    - containerPort: 80
+      hostPort: 8080
+    volumeMounts:
+    - {name: nc-data, mountPath: /var/www/html}
+  - name: redis
+    image: docker.io/library/redis:alpine
+  - name: db
+    image: docker.io/library/mariadb:10.5
+    args: [--transaction-isolation=READ-COMMITTED, --binlog-format=ROW]
+    env:
+    - {name: MYSQL_DATABASE, value: nextcloud}
+    - {name: MYSQL_USER, value: nextcloud}
+    - {name: MYSQL_ROOT_PASSWORD, value: nextcloud}
+    - {name: MYSQL_PASSWORD, value: nextcloud}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
   volumes:
-    - name: db-data
-      emptyDir: {}
-    - name: nc-data
-      emptyDir: {}
+  - name: nc-data
+    persistentVolumeClaim:
+      claimName: nextcloud-mariadb-nc
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: nextcloud-mariadb-db

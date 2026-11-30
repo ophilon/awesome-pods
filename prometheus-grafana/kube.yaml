@@ -1,43 +1,93 @@
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      scrape_timeout: 10s
+      evaluation_interval: 15s
+    alerting:
+      alertmanagers:
+      - static_configs:
+        - targets: []
+        scheme: http
+        timeout: 10s
+    scrape_configs:
+    - job_name: prometheus
+      honor_timestamps: true
+      scrape_interval: 15s
+      scrape_timeout: 10s
+      metrics_path: /metrics
+      scheme: http
+      static_configs:
+      - targets:
+        - localhost:9090
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+data:
+  datasource.yml: |
+    apiVersion: 1
+
+    datasources:
+    - name: Prometheus
+      type: prometheus
+      url: http://prometheus:9090 
+      isDefault: true
+      access: proxy
+      editable: true
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
+apiVersion: v1
 kind: Pod
 metadata:
   name: prometheus-grafana
-  labels:
-    app: prometheus-grafana
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [prometheus]
   containers:
-    - name: prometheus
-      image: prom/prometheus
-      args:
-        - '--config.file=/etc/prometheus/prometheus.yml'
-      ports:
-        - containerPort: 9090
-          hostPort: 9090
-      volumeMounts:
-        - name: prom-config
-          mountPath: /etc/prometheus
-        - name: prom-data
-          mountPath: /prometheus
-    - name: grafana
-      image: grafana/grafana
-      env:
-        - name: GF_SECURITY_ADMIN_USER
-          value: 'admin'
-        - name: GF_SECURITY_ADMIN_PASSWORD
-          value: 'grafana'
-      ports:
-        - containerPort: 3000
-          hostPort: 3000
-      volumeMounts:
-        - name: grafana-config
-          mountPath: /etc/grafana/provisioning/datasources
+  - name: prometheus
+    image: docker.io/prom/prometheus:latest
+    args: [--config.file=/etc/prometheus/prometheus.yml]
+    ports:
+    - containerPort: 9090
+      hostPort: 9090
+    volumeMounts:
+    - {name: prometheus-config, mountPath: /etc/prometheus}
+    - {name: prometheus-data, mountPath: /prometheus}
+  - name: grafana
+    image: docker.io/grafana/grafana:latest
+    env:
+    - {name: GF_SECURITY_ADMIN_USER, value: admin}
+    - {name: GF_SECURITY_ADMIN_PASSWORD, value: grafana}
+    ports:
+    - containerPort: 3000
+      hostPort: 3000
+    volumeMounts:
+    - {name: grafana-datasources, mountPath: /etc/grafana/provisioning/datasources}
   volumes:
-    - name: prom-config
-      hostPath:
-        path: ./prometheus
-    - name: prom-data
-      emptyDir: {}
-    - name: grafana-config
-      hostPath:
-        path: ./grafana
+  - name: prometheus-config
+    configMap:
+      name: prometheus-config
+  - name: grafana-datasources
+    configMap:
+      name: grafana-datasources
+  - name: prometheus-data
+    persistentVolumeClaim:
+      claimName: prometheus-data

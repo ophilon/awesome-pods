@@ -1,40 +1,40 @@
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: react-express-mongodb-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# backend and the react dev server both default to 3000; in one pod the dev server moves to 3001 (still published on host 3000)
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
+apiVersion: v1
 kind: Pod
 metadata:
   name: react-express-mongodb
-  labels:
-    app: react-express-mongodb
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [backend, mongo]
   containers:
-    - name: mongo
-      image: mongo:4.2.0
-      ports:
-        - containerPort: 27017
-      volumeMounts:
-        - name: mongo-data
-          mountPath: /data/db
-    - name: backend
-      image: react-express-mongodb-backend
-      ports:
-        - containerPort: 3000
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 3000
-        initialDelaySeconds: 10
-        periodSeconds: 30
-    - name: frontend
-      image: react-express-mongodb-frontend
-      ports:
-        - containerPort: 3000
-          hostPort: 3000
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 3000
-        initialDelaySeconds: 10
-        periodSeconds: 30
+  - name: frontend
+    image: localhost/react-express-mongodb-frontend:latest
+    stdin: true
+    env:
+    - {name: PORT, value: "3001"}
+    ports:
+    - containerPort: 3001
+      hostPort: 3000
+  - name: backend
+    image: localhost/react-express-mongodb-backend:latest
+  - name: mongo
+    image: docker.io/library/mongo:4.2.0
+    volumeMounts:
+    - {name: mongo-data, mountPath: /data/db}
   volumes:
-    - name: mongo-data
-      emptyDir: {}
+  - name: mongo-data
+    persistentVolumeClaim:
+      claimName: react-express-mongodb-db

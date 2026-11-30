@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM --platform=$BUILDPLATFORM node:14.4.0-alpine AS development
+FROM --platform=$BUILDPLATFORM docker.io/library/node:14.4.0-alpine AS development
 
 RUN mkdir /project
 WORKDIR /project

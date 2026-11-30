@@ -1,4 +1,4 @@
-FROM nginx:1.19.7-alpine
+FROM docker.io/library/nginx:1.19.7-alpine
 
 # Add bash for boot cmd
 RUN apk add bash

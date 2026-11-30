@@ -1,64 +1,97 @@
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-pipeline
+data:
+  logstash-nginx.config: |
+    input {
+      file {
+        path => "/home/nginx.log"
+        start_position => "beginning"
+        sincedb_path => "/dev/null"
+      }
+    }
+
+    filter {
+      json {
+        source => "message"
+      }
+      geoip {
+        source => "remote_ip"
+      }
+      useragent {
+        source => "agent"
+        target => "useragent"
+      }
+    }
+
+    output {
+      elasticsearch {
+        hosts => ["http://es:9200"]
+        index => "nginx"
+      }
+      stdout {
+        codec => rubydebug
+      }
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: elasticsearch-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# the sample nginx.log (2 MB) is too big for a ConfigMap, it is bind-mounted from the folder (${PWD} is set by make_pods)
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
+apiVersion: v1
 kind: Pod
 metadata:
   name: elk
-  labels:
-    app: elk
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [es, elasticsearch]
   containers:
-    - name: elasticsearch
-      image: elasticsearch:7.16.1
-      env:
-        - name: discovery.type
-          value: single-node
-        - name: ES_JAVA_OPTS
-          value: "-Xms512m -Xmx512m"
-      ports:
-        - containerPort: 9200
-          hostPort: 9200
-        - containerPort: 9300
-          hostPort: 9300
-      livenessProbe:
-        httpGet:
-          path: /_cluster/health
-          port: 9200
-        initialDelaySeconds: 20
-        periodSeconds: 30
-    - name: logstash
-      image: logstash:7.16.1
-      env:
-        - name: discovery.seed_hosts
-          value: logstash
-        - name: LS_JAVA_OPTS
-          value: "-Xms512m -Xmx512m"
-      command:
-        - logstash
-        - -f
-        - /usr/share/logstash/pipeline/logstash-nginx.config
-      ports:
-        - containerPort: 5000
-          hostPort: 5000
-        - containerPort: 5044
-          hostPort: 5044
-        - containerPort: 9600
-          hostPort: 9600
-      volumeMounts:
-        - name: logstash-pipeline
-          mountPath: /usr/share/logstash/pipeline/logstash-nginx.config
-          subPath: logstash-nginx.config
-        - name: logstash-nginx-log
-          mountPath: /home/nginx.log
-          subPath: nginx.log
-    - name: kibana
-      image: kibana:7.16.1
-      ports:
-        - containerPort: 5601
-          hostPort: 5601
+  - name: es
+    image: docker.io/library/elasticsearch:7.16.1
+    env:
+    - {name: discovery.type, value: single-node}
+    - {name: ES_JAVA_OPTS, value: "-Xms512m -Xmx512m"}
+    ports:
+    - {containerPort: 9200, hostPort: 9200}
+    - {containerPort: 9300, hostPort: 9300}
+    volumeMounts:
+    - {name: es-data, mountPath: /usr/share/elasticsearch/data}
+  - name: log
+    image: docker.io/library/logstash:7.16.1
+    command: [logstash, -f, /usr/share/logstash/pipeline/logstash-nginx.config]
+    env:
+    - {name: LS_JAVA_OPTS, value: "-Xms512m -Xmx512m"}
+    ports:
+    - {containerPort: 5000, hostPort: 5000, protocol: TCP}
+    - {containerPort: 5000, hostPort: 5000, protocol: UDP}
+    - {containerPort: 5044, hostPort: 5044}
+    - {containerPort: 9600, hostPort: 9600}
+    volumeMounts:
+    - {name: pipeline, mountPath: /usr/share/logstash/pipeline}
+    - {name: nginx-log, mountPath: /home/nginx.log, readOnly: true}
+  - name: kib
+    image: docker.io/library/kibana:7.16.1
+    ports:
+    - {containerPort: 5601, hostPort: 5601}
   volumes:
-    - name: logstash-pipeline
-      hostPath:
-        path: ./logstash/pipeline
-    - name: logstash-nginx-log
-      hostPath:
-        path: ./logstash
+  - name: pipeline
+    configMap:
+      name: logstash-pipeline
+  - name: nginx-log
+    hostPath:
+      path: ${PWD}/logstash/nginx.log
+      type: File
+  - name: es-data
+    persistentVolumeClaim:
+      claimName: elasticsearch-data

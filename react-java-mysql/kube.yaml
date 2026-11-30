@@ -1,48 +1,56 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: react-java-mysql-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: react-java-mysql-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: react-java-mysql
-  labels:
-    app: react-java-mysql
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [backend, db]
   containers:
-    - name: db
-      image: mariadb:10.6.4-focal
-      env:
-        - name: MYSQL_DATABASE
-          value: "example"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "example"
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: backend
-      image: react-java-mysql-backend
-      env:
-        - name: MYSQL_HOST
-          value: "db"
-      ports:
-        - containerPort: 8080
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 8080
-        initialDelaySeconds: 10
-        periodSeconds: 30
-    - name: frontend
-      image: react-java-mysql-frontend
-      ports:
-        - containerPort: 3000
-          hostPort: 3000
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 3000
-        initialDelaySeconds: 10
-        periodSeconds: 30
+  - name: backend
+    image: localhost/react-java-mysql-backend:latest
+    env:
+    - {name: MYSQL_HOST, value: 127.0.0.1}
+    volumeMounts:
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: db
+    image: docker.io/library/mariadb:10.6.4-focal
+    env:
+    - {name: MYSQL_DATABASE, value: example}
+    - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: frontend
+    image: localhost/react-java-mysql-frontend:latest
+    stdin: true
+    ports:
+    - containerPort: 3000
+      hostPort: 3000
   volumes:
-    - name: db-data
-      emptyDir: {}
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: react-java-mysql-db
+  - name: db-password
+    secret:
+      secretName: react-java-mysql-db-password

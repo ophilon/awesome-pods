@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM node:lts AS development
+FROM docker.io/library/node:lts AS development
 
 ENV CI=true
 ENV PORT=3000
@@ -31,6 +31,6 @@ FROM development AS builder
 
 RUN npm run build
 
-FROM nginx:1.13-alpine
+FROM docker.io/library/nginx:1.13-alpine
 
 COPY --from=builder /code/build /usr/share/nginx/html

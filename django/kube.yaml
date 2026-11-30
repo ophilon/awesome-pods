@@ -4,14 +4,8 @@ metadata:
   name: django
 spec:
   containers:
-    - name: web
-      image: django-app
-      ports:
-        - containerPort: 8000
-          hostPort: 8000
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8000
-        initialDelaySeconds: 5
-        periodSeconds: 30
+  - name: web
+    image: localhost/django-web:latest
+    ports:
+    - containerPort: 8000
+      hostPort: 8000

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.4
 
-FROM --platform=$BUILDPLATFORM node as builder
+FROM --platform=$BUILDPLATFORM docker.io/library/node as builder
 
 RUN mkdir /project
 WORKDIR /project

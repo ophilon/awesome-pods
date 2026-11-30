@@ -1,22 +1,23 @@
+# PLEX_MEDIA_PATH comes from .env, like in compose
 apiVersion: v1
 kind: Pod
 metadata:
   name: plex
 spec:
   restartPolicy: Always
+  hostNetwork: true
   containers:
-    - name: plex
-      image: linuxserver/plex:latest
-      env:
-        - name: VERSION
-          value: docker
-      ports:
-        - containerPort: 32400
-          hostPort: 32400
-      volumeMounts:
-        - name: media
-          mountPath: /media
-  volumes:
+  - name: plex
+    image: lscr.io/linuxserver/plex:latest
+    env:
+    - {name: VERSION, value: docker}
+    ports:
+    - containerPort: 32400
+    volumeMounts:
     - name: media
-      hostPath:
-        path: ./media
+      mountPath: /media
+  volumes:
+  - name: media
+    hostPath:
+      path: ${PLEX_MEDIA_PATH}
+      type: Directory

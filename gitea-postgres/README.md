@@ -61,6 +61,8 @@ CONTAINER ID  IMAGE                                    COMMAND               CRE
 a999254d0928  docker.io/library/postgres:alpine        postgres              56 seconds ago  Up 57 seconds  0.0.0.0:3000->3000/tcp, 5432/tcp  gitea-db            9e01104d3505  gitea
 ```
 
+podlet output still uses the compose service name `db:5432`. The hand-tuned [_kube.yaml_](kube.yaml) uses `127.0.0.1:5432` (same pod network, works in kubernetes too) and PVCs for data; run it with `make -f make_pods up`.
+
 When deploying this setup, podman maps the gitea container port 3000 to
 the same port of the host as specified in the compose file.
 

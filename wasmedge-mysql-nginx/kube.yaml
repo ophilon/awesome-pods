@@ -1,38 +1,36 @@
+# wasm containers need crun built with WasmEdge (Fedora: dnf install crun-wasm wasmedge);
+# the annotation tells crun to run .wasm images with the wasm handler, like compose runtime: io.containerd.wasmedge.v1
+# frontend html is bind-mounted from the folder (${PWD} is set by make_pods)
 apiVersion: v1
 kind: Pod
 metadata:
   name: wasmedge-mysql-nginx
-  labels:
-    app: wasmedge-mysql-nginx
+  annotations:
+    module.wasm.image/variant: compat-smart
 spec:
   restartPolicy: Always
   containers:
-    - name: db
-      image: mariadb:10.9
-      env:
-        - name: MYSQL_ROOT_PASSWORD
-          value: "whalehello"
-      ports:
-        - containerPort: 3306
-    - name: backend
-      image: demo-microservice
-      env:
-        - name: DATABASE_URL
-          value: "mysql://root:whalehello@db:3306/mysql"
-        - name: RUST_BACKTRACE
-          value: "full"
-      ports:
-        - containerPort: 8080
-          hostPort: 8080
-    - name: frontend
-      image: nginx:alpine
-      ports:
-        - containerPort: 80
-          hostPort: 8090
-      volumeMounts:
-        - name: frontend-static
-          mountPath: /usr/share/nginx/html
+  - name: frontend
+    image: docker.io/library/nginx:alpine
+    ports:
+    - containerPort: 80
+      hostPort: 8090
+    volumeMounts:
+    - {name: html, mountPath: /usr/share/nginx/html, readOnly: true}
+  - name: backend
+    image: localhost/wasmedge-mysql-nginx-backend:latest
+    env:
+    - {name: DATABASE_URL, value: "mysql://root:whalehello@127.0.0.1:3306/mysql"}
+    - {name: RUST_BACKTRACE, value: full}
+    ports:
+    - containerPort: 8080
+      hostPort: 8080
+  - name: db
+    image: docker.io/library/mariadb:10.9
+    env:
+    - {name: MYSQL_ROOT_PASSWORD, value: whalehello}
   volumes:
-    - name: frontend-static
-      hostPath:
-        path: ./frontend
+  - name: html
+    hostPath:
+      path: ${PWD}/frontend
+      type: Directory

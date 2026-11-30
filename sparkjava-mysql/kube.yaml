@@ -1,35 +1,51 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sparkjava-mysql-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sparkjava-mysql-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: sparkjava-mysql
-  labels:
-    app: sparkjava-mysql
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [db]
   containers:
-    - name: db
-      image: mariadb:10.6.4-focal
-      env:
-        - name: MYSQL_DATABASE
-          value: "example"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "example"
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: backend
-      image: sparkjava-mysql-backend
-      ports:
-        - containerPort: 8080
-          hostPort: 8080
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8080
-        initialDelaySeconds: 10
-        periodSeconds: 30
+  - name: backend
+    image: localhost/sparkjava-mysql-backend:latest
+    ports:
+    - containerPort: 8080
+      hostPort: 8080
+    volumeMounts:
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: db
+    image: docker.io/library/mariadb:10.6.4-focal
+    env:
+    - {name: MYSQL_DATABASE, value: example}
+    - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
   volumes:
-    - name: db-data
-      emptyDir: {}
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: sparkjava-mysql-db
+  - name: db-password
+    secret:
+      secretName: sparkjava-mysql-db-password

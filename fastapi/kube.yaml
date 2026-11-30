@@ -4,17 +4,11 @@ metadata:
   name: fastapi
 spec:
   containers:
-    - name: api
-      image: fastapi-app
-      env:
-        - name: PORT
-          value: "8000"
-      ports:
-        - containerPort: 8000
-          hostPort: 8000
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8000
-        initialDelaySeconds: 5
-        periodSeconds: 30
+  - name: api
+    image: localhost/fastapi-api:latest
+    ports:
+    - containerPort: 8000
+      hostPort: 8000
+    env:
+    - name: PORT
+      value: "8000"

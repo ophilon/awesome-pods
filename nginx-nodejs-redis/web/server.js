@@ -19,6 +19,6 @@ app.get('/', function(req, res) {
     });
 });
 
-app.listen(5000, function() {
+app.listen(process.env.PORT || 5000, function() {
     console.log('Web application is listening on port 5000');
 });

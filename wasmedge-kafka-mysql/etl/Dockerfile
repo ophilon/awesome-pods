@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM rust:1.64 AS buildbase
+FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.64 AS buildbase
 RUN <<EOT bash
     set -ex
     apt-get update

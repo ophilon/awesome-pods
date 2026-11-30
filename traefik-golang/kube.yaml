@@ -1,20 +1,41 @@
+# traefik routes :80 (published on host 8080) to the Go backend on localhost:8080 in the same pod
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traefik-dynamic
+data:
+  dynamic.yaml: |
+    http:
+      routers:
+        go:
+          rule: "PathPrefix(`/`)"
+          service: go
+      services:
+        go:
+          loadBalancer:
+            servers:
+            - url: "http://localhost:8080"
+---
 apiVersion: v1
 kind: Pod
 metadata:
   name: go-app
 spec:
   containers:
-  - image: docker.io/library/traefik:latest
-    name: traefik
+  - name: traefik
+    image: docker.io/library/traefik:latest
+    args:
+    - --entrypoints.web.address=:80
+    - --providers.file.filename=/etc/traefik/dynamic/dynamic.yaml
     ports:
-    - containerPort: 8080
+    - containerPort: 80
       hostPort: 8080
     volumeMounts:
-    - mountPath: $XDG_RUNTIME_DIR/podman/podman.sock
-      name: podman.sock
-  - image: localhost/backend:latest
-    name: backend
+    - name: traefik-dynamic
+      mountPath: /etc/traefik/dynamic
+  - name: backend
+    image: localhost/backend:latest
   volumes:
-  - hostPath:
-      path: $XDG_RUNTIME_DIR/podman/podman.sock
-    name: podman.sock
+  - name: traefik-dynamic
+    configMap:
+      name: traefik-dynamic

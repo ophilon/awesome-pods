@@ -1,48 +1,72 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nginx-golang-mysql-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nginx-golang-mysql-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-golang-mysql-proxy
+data:
+  default.conf: |
+    server {
+      listen 80;
+      location / {
+        proxy_pass http://localhost:8000;
+      }
+    }
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: nginx-golang-mysql
-  labels:
-    app: nginx-golang-mysql
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [db, backend]
   containers:
-    - name: db
-      image: mariadb:10-focal
-      args:
-        - "--default-authentication-plugin=mysql_native_password"
-      env:
-        - name: MYSQL_DATABASE
-          value: "example"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "example"
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: backend
-      image: nginx-golang-mysql-backend
-      ports:
-        - containerPort: 8000
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 8000
-        initialDelaySeconds: 10
-        periodSeconds: 30
-    - name: proxy
-      image: nginx:latest
-      ports:
-        - containerPort: 80
-          hostPort: 80
-      volumeMounts:
-        - name: nginx-config
-          mountPath: /etc/nginx/conf.d/default.conf
-          subPath: nginx.conf
+  - name: db
+    image: docker.io/library/mariadb:10-focal
+    args: [--default-authentication-plugin=mysql_native_password]
+    env:
+    - {name: MYSQL_DATABASE, value: example}
+    - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: backend
+    image: localhost/nginx-golang-mysql-backend:latest
+    volumeMounts:
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: proxy
+    image: docker.io/library/nginx:latest
+    ports:
+    - containerPort: 80
+      hostPort: 8080
+    volumeMounts:
+    - {name: proxy-conf, mountPath: /etc/nginx/conf.d}
   volumes:
-    - name: db-data
-      emptyDir: {}
-    - name: nginx-config
-      hostPath:
-        path: ./proxy
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: nginx-golang-mysql-db
+  - name: db-password
+    secret:
+      secretName: nginx-golang-mysql-db-password
+  - name: proxy-conf
+    configMap:
+      name: nginx-golang-mysql-proxy

@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM python:3.13-alpine
+FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-alpine
 
 WORKDIR /app
 

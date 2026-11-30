@@ -1,42 +1,54 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nginx-flask-mysql-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nginx-flask-mysql-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: nginx-flask-mysql
-  labels:
-    app: nginx-flask-mysql
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [db, backend]
   containers:
-    - name: db
-      image: mariadb:10-focal
-      args:
-        - '--default-authentication-plugin=mysql_native_password'
-      env:
-        - name: MYSQL_DATABASE
-          value: 'example'
-        - name: MYSQL_ROOT_PASSWORD
-          value: 'example'
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: backend
-      image: nginx-flask-backend
-      ports:
-        - containerPort: 8000
-          hostPort: 8000
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8000
-        initialDelaySeconds: 10
-        periodSeconds: 30
-    - name: proxy
-      image: nginx-flask-proxy
-      ports:
-        - containerPort: 80
-          hostPort: 80
+  - name: db
+    image: docker.io/library/mariadb:10-focal
+    args: [--default-authentication-plugin=mysql_native_password]
+    env:
+    - {name: MYSQL_DATABASE, value: example}
+    - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: backend
+    image: localhost/nginx-flask-mysql-backend:latest
+    volumeMounts:
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: proxy
+    image: localhost/nginx-flask-mysql-proxy:latest
+    ports:
+    - containerPort: 80
+      hostPort: 8080
   volumes:
-    - name: db-data
-      emptyDir: {}
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: nginx-flask-mysql-db
+  - name: db-password
+    secret:
+      secretName: nginx-flask-mysql-db-password

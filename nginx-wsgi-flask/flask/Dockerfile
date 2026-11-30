@@ -1,4 +1,4 @@
-FROM python:3.9.2-alpine
+FROM docker.io/library/python:3.9.2-alpine
 
 # upgrade pip
 RUN pip install --upgrade pip
@@ -23,6 +23,7 @@ ENV VIRTUAL_ENV=/home/app/venv
 # python setup
 RUN python -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+RUN pip install --upgrade pip
 RUN export FLASK_APP=app.py
 RUN pip install -r requirements.txt
 

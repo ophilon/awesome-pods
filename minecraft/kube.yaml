@@ -1,25 +1,34 @@
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
 kind: Pod
 metadata:
   name: minecraft
 spec:
   restartPolicy: Always
   containers:
-    - name: minecraft
-      image: itzg/minecraft-server
-      env:
-        - name: EULA
-          value: "TRUE"
-      ports:
-        - containerPort: 25565
-          hostPort: 25565
-      resources:
-        limits:
-          memory: "1500Mi"
-      volumeMounts:
-        - name: minecraft-data
-          mountPath: /data
-  volumes:
+  - name: minecraft
+    image: docker.io/itzg/minecraft-server:latest
+    env:
+    - {name: EULA, value: "TRUE"}
+    ports:
+    - containerPort: 25565
+      hostPort: 25565
+    resources:
+      limits:
+        memory: 1500Mi
+    volumeMounts:
     - name: minecraft-data
-      hostPath:
-        path: ./minecraft_data
+      mountPath: /data
+  volumes:
+  - name: minecraft-data
+    persistentVolumeClaim:
+      claimName: minecraft-data

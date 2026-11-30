@@ -1,63 +1,61 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: react-express-mysql-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: react-express-mysql-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: react-express-mysql
-  labels:
-    app: react-express-mysql
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [backend, db]
   containers:
-    - name: db
-      image: mariadb:10.6.4-focal
-      args:
-        - "--default-authentication-plugin=mysql_native_password"
-      env:
-        - name: MYSQL_DATABASE
-          value: "example"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "example"
-      ports:
-        - containerPort: 3306
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/mysql
-    - name: backend
-      image: react-express-mysql-backend
-      env:
-        - name: DATABASE_DB
-          value: "example"
-        - name: DATABASE_USER
-          value: "root"
-        - name: DATABASE_PASSWORD
-          value: "example"
-        - name: DATABASE_HOST
-          value: "db"
-        - name: NODE_ENV
-          value: "development"
-      ports:
-        - containerPort: 80
-          hostPort: 80
-        - containerPort: 9229
-          hostPort: 9229
-        - containerPort: 9230
-          hostPort: 9230
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 80
-        initialDelaySeconds: 10
-        periodSeconds: 30
-    - name: frontend
-      image: react-express-mysql-frontend
-      ports:
-        - containerPort: 3000
-          hostPort: 3000
-      livenessProbe:
-        httpGet:
-          path: "/"
-          port: 3000
-        initialDelaySeconds: 10
-        periodSeconds: 30
+  - name: backend
+    image: localhost/react-express-mysql-backend:latest
+    env:
+    - {name: DATABASE_DB, value: example}
+    - {name: DATABASE_USER, value: root}
+    - {name: DATABASE_PASSWORD, value: /run/secrets/db-password}
+    - {name: DATABASE_HOST, value: 127.0.0.1}
+    - {name: NODE_ENV, value: development}
+    volumeMounts:
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: db
+    image: docker.io/library/mariadb:10.6.4-focal
+    args: [--default-authentication-plugin=mysql_native_password]
+    env:
+    - {name: MYSQL_DATABASE, value: example}
+    - {name: MYSQL_ROOT_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/mysql}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
+  - name: frontend
+    image: localhost/react-express-mysql-frontend:latest
+    stdin: true
+    ports:
+    - containerPort: 3000
+      hostPort: 3000
   volumes:
-    - name: db-data
-      emptyDir: {}
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: react-express-mysql-db
+  - name: db-password
+    secret:
+      secretName: react-express-mysql-db-password

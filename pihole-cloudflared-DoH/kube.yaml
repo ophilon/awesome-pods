@@ -1,74 +1,68 @@
 apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pihole-etc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pihole-dnsmasq
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi
+---
+# PIHOLE_* and TIMEZONE come from .env, like in compose.
+# cloudflared and pihole share the pod network, so pihole reaches cloudflared on 127.0.0.1#5054
+# (no fixed compose IP needed). Host ports 53/67 need root podman or a lowered
+# net.ipv4.ip_unprivileged_port_start; pihole 2024.07.0 is the last image with the v5 env names used here.
+apiVersion: v1
 kind: Pod
 metadata:
   name: pihole-cloudflared
-  labels:
-    app: pihole-cloudflared
 spec:
   restartPolicy: Always
   containers:
-    - name: cloudflared
-      image: visibilityspots/cloudflared
-      env:
-        - name: TZ
-          value: "UTC"
-        - name: PORT
-          value: "5054"
-        - name: ADDRESS
-          value: "0.0.0.0"
-      ports:
-        - containerPort: 5054
-          hostPort: 5054
-          protocol: TCP
-        - containerPort: 5054
-          hostPort: 5054
-          protocol: UDP
-    - name: pihole
-      image: pihole/pihole:latest
-      env:
-        - name: TZ
-          value: "UTC"
-        - name: PIHOLE_DNS_
-          value: "172.20.0.2#5054;1.1.1.1"
-        - name: WEBPASSWORD
-          value: "changeme"
-        - name: REV_SERVER
-          value: "true"
-        - name: REV_SERVER_TARGET
-          value: "192.168.1.1"
-        - name: REV_SERVER_DOMAIN
-          value: "example.local"
-        - name: REV_SERVER_CIDR
-          value: "192.168.1.0/24"
-        - name: ServerIP
-          value: "127.0.0.1"
-      securityContext:
-        capabilities:
-          add:
-            - NET_ADMIN
-      ports:
-        - containerPort: 53
-          hostPort: 53
-          protocol: TCP
-        - containerPort: 53
-          hostPort: 53
-          protocol: UDP
-        - containerPort: 67
-          hostPort: 67
-          protocol: UDP
-        - containerPort: 80
-          hostPort: 8080
-        - containerPort: 443
-          hostPort: 8443
-      volumeMounts:
-        - name: pihole-etc
-          mountPath: /etc/pihole
-        - name: pihole-dnsmasq
-          mountPath: /etc/dnsmasq.d
+  - name: cloudflared
+    image: docker.io/visibilityspots/cloudflared:latest
+    env:
+    - {name: TZ, value: "${TIMEZONE}"}
+    - {name: PORT, value: "5054"}
+    - {name: ADDRESS, value: 127.0.0.1}
+  - name: pihole
+    image: docker.io/pihole/pihole:2024.07.0
+    env:
+    - {name: TZ, value: "${TIMEZONE}"}
+    - {name: PIHOLE_DNS_, value: "127.0.0.1#5054;1.1.1.1"}
+    - {name: WEBPASSWORD, value: "${PIHOLE_PW}"}
+    - {name: REV_SERVER, value: "true"}
+    - {name: REV_SERVER_TARGET, value: "${PIHOLE_ROUTER_IP}"}
+    - {name: REV_SERVER_DOMAIN, value: "${PIHOLE_NETWORK_DOMAIN}"}
+    - {name: REV_SERVER_CIDR, value: "${PIHOLE_REVERSE_DNS}"}
+    - {name: ServerIP, value: "${PIHOLE_HOST_IP}"}
+    - {name: ServerIPv6, value: "${PIHOLE_HOST_IPV6}"}
+    securityContext:
+      capabilities:
+        add: [NET_ADMIN]
+    ports:
+    - {containerPort: 53, hostPort: 53, protocol: TCP}
+    - {containerPort: 53, hostPort: 53, protocol: UDP}
+    - {containerPort: 67, hostPort: 67, protocol: UDP}
+    - {containerPort: 80, hostPort: 8080}
+    - {containerPort: 443, hostPort: 8443}
+    volumeMounts:
+    - {name: pihole-etc, mountPath: /etc/pihole}
+    - {name: pihole-dnsmasq, mountPath: /etc/dnsmasq.d}
   volumes:
-    - name: pihole-etc
-      hostPath:
-        path: /etc/pihole
-    - name: pihole-dnsmasq
-      hostPath:
-        path: /etc/dnsmasq.d
+  - name: pihole-etc
+    persistentVolumeClaim:
+      claimName: pihole-etc
+  - name: pihole-dnsmasq
+    persistentVolumeClaim:
+      claimName: pihole-dnsmasq

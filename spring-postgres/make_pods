@@ -1,0 +1,46 @@
+.PHONY: help back up down test clean commit logs ps stats shell
+app := $(notdir $(CURDIR))
+pod = spring-postgres
+port = 8080
+shell_ctr = backend
+vshell = /bin/sh -c
+vhost = localhost
+workdir = $(CURDIR)
+ifdef CONTAINER_HOST
+  vshell = ssh dev@fc42dev
+  vhost = fc42dev
+  workdir = /home/dev/src/awesome-pods/$(app)
+  endif
+# like compose: variables come from .env, db secret from db/password.txt; only listed variables are substituted
+envvars = PWD HOME XDG_RUNTIME_DIR DB_PASSWORD
+kube = set -a; [ -f .env ] && . ./.env; [ -f db/password.txt ] && DB_PASSWORD=$$(cat db/password.txt); set +a; envsubst "$(foreach v,${envvars},\$$$v)" < kube.yaml | podman kube
+help:
+	@echo "make sure you are in proper podman system connection : ${CONTAINER_HOST}"
+	podman system connection list
+	@echo "make_pods avalable targets:"
+	@make -pRrq 2>/dev/null|grep -v ^Makefile|grep -P '^[\w]+:'|sort
+	@echo "make vars: ${vshell} ${vhost} ${workdir}"
+back:
+	${vshell} 'cd ${workdir} ; podman build -t localhost/spring-postgres-backend:latest backend'
+down:
+	${vshell} 'cd ${workdir} ; ${kube} down -'
+up: down
+	${vshell} 'cd ${workdir} ; ${kube} play -'
+test:
+	curl ${vhost}:${port}
+clean:
+	podman system prune -f
+commit: test
+	git branch -v
+	git add .
+	@read -p "Enter commit message:" mesg;\
+	git commit -m "$$mesg"
+	git push
+logs:
+	podman pod logs ${pod}
+ps:
+	podman ps -ap
+stats:
+	podman stats --no-stream
+shell:
+	podman exec -ti ${pod}-${shell_ctr} /bin/sh

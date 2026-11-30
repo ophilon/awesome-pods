@@ -4,14 +4,8 @@ metadata:
   name: sparkjava
 spec:
   containers:
-    - name: sparkjava
-      image: sparkjava-app
-      ports:
-        - containerPort: 8080
-          hostPort: 8080
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8080
-        initialDelaySeconds: 5
-        periodSeconds: 30
+  - name: sparkjava
+    image: localhost/sparkjava:latest
+    ports:
+    - containerPort: 8080
+      hostPort: 8080

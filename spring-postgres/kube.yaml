@@ -1,40 +1,53 @@
+# value comes from db/password.txt (same file compose uses), substituted by make_pods
+apiVersion: v1
+kind: Secret
+metadata:
+  name: spring-postgres-db-password
+stringData:
+  db-password: "${DB_PASSWORD}"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spring-postgres-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# all containers share the pod network: compose service names resolve to 127.0.0.1 via hostAliases
 apiVersion: v1
 kind: Pod
 metadata:
   name: spring-postgres
-  labels:
-    app: spring-postgres
 spec:
   restartPolicy: Always
+  hostAliases:
+  - ip: 127.0.0.1
+    hostnames: [db]
   containers:
-    - name: db
-      image: postgres
-      env:
-        - name: POSTGRES_DB
-          value: "example"
-        - name: POSTGRES_USER
-          value: "postgres"
-        - name: POSTGRES_PASSWORD
-          value: "example"
-      ports:
-        - containerPort: 5432
-      volumeMounts:
-        - name: db-data
-          mountPath: /var/lib/postgresql/data
-    - name: backend
-      image: spring-postgres-backend
-      env:
-        - name: POSTGRES_DB
-          value: "example"
-      ports:
-        - containerPort: 8080
-          hostPort: 8080
-      livenessProbe:
-        httpGet:
-          path: /
-          port: 8080
-        initialDelaySeconds: 10
-        periodSeconds: 30
+  - name: backend
+    image: localhost/spring-postgres-backend:latest
+    env:
+    - {name: POSTGRES_DB, value: example}
+    - name: POSTGRES_PASSWORD
+      valueFrom: {secretKeyRef: {name: spring-postgres-db, key: db-password}}
+    ports:
+    - containerPort: 8080
+      hostPort: 8080
+  - name: db
+    image: docker.io/library/postgres:17
+    env:
+    - {name: POSTGRES_DB, value: example}
+    - {name: POSTGRES_PASSWORD_FILE, value: /run/secrets/db-password}
+    volumeMounts:
+    - {name: db-data, mountPath: /var/lib/postgresql/data}
+    - {name: db-password, mountPath: /run/secrets, readOnly: true}
   volumes:
-    - name: db-data
-      emptyDir: {}
+  - name: db-data
+    persistentVolumeClaim:
+      claimName: spring-postgres-db
+  - name: db-password
+    secret:
+      secretName: spring-postgres-db-password

@@ -1,4 +1,4 @@
-FROM node:14.17.3-alpine3.14
+FROM docker.io/library/node:14.17.3-alpine3.14
 
 WORKDIR /usr/src/app
 
